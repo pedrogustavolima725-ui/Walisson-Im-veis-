@@ -162,6 +162,7 @@ export function PrivacyPolicy() {
                 <>Google Firebase Cloud Messaging (envio de notificações push no Android) — Estados Unidos;</>,
                 <>Brevo (envio de e-mails transacionais) — União Europeia;</>,
                 <>Google Fonts (tipografia) e CARTO/OpenStreetMap (mapas) — recebem o endereço IP do aparelho ao carregar fontes e mapas.</>,
+                <>PlanoraPay (pagamentos via Pix) — para emitir o Pix de uma cobrança, enviamos seu nome, e-mail, CPF e o valor;</>,
                 <>Mercado Pago (processamento de pagamentos) — quando você paga uma cobrança pelo app, nome, e-mail e valor vão para o Mercado Pago; os dados do cartão são digitados direto no ambiente dele e nunca passam pelos nossos servidores;</>,
                 <>Meta (WhatsApp Business, Facebook e Instagram) — quando você fala conosco pelo WhatsApp ou preenche um formulário de anúncio, a conversa e os dados do formulário passam pela Meta e chegam ao nosso CRM;</>,
                 <>Ferramentas de automação que a imobiliária conectar (por exemplo, Zapier ou Make) — recebem apenas os dados do atendimento necessários para a tarefa configurada.</>,

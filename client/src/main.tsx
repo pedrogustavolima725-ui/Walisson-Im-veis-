@@ -70,6 +70,7 @@ const router = (DEMO ? createMemoryRouter : createBrowserRouter)([
       { path: '/cadastro', element: lz(auth, 'Register') },
       { path: '/esqueci-senha', element: lz(auth, 'Forgot') },
       { path: '/redefinir-senha', element: lz(auth, 'Reset') },
+      { path: '/pagar/:token', element: lz(payments, 'PayPage') },
       {
         element: <AppLayout />,
         children: [

@@ -377,6 +377,14 @@ export const ready = (async () => {
     'ALTER TABLE leads ADD COLUMN followup_notified_at INTEGER',
     'ALTER TABLE leads ADD COLUMN opt_out INTEGER NOT NULL DEFAULT 0', // não quer receber disparos
     'ALTER TABLE leads ADD COLUMN wa_last_inbound_at INTEGER', // última mensagem recebida pela API do WhatsApp (janela de 24h)
+    // Cobranças: página de pagamento própria (/pagar/:token) e Pix gerado na hora (PlanoraPay)
+    'ALTER TABLE charges ADD COLUMN pay_token TEXT',
+    'ALTER TABLE charges ADD COLUMN payer_cpf TEXT',
+    'ALTER TABLE charges ADD COLUMN payer_phone TEXT',
+    'ALTER TABLE charges ADD COLUMN pix_code TEXT',
+    'ALTER TABLE charges ADD COLUMN pix_qr TEXT',
+    'ALTER TABLE charges ADD COLUMN pix_expires_at INTEGER',
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_charges_token ON charges(pay_token)',
   ]) {
     try { await client.execute(sql); } catch (e) { if (!/duplicate column/i.test(String((e as Error).message))) throw e; }
   }

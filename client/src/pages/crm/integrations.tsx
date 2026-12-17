@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Activity, BarChart3, Check, Copy, CreditCard, ExternalLink, Globe, Link2, MessageCircle, RefreshCw, Trash2, Webhook, Zap } from 'lucide-react';
+import { Activity, BarChart3, Check, Copy, CreditCard, ExternalLink, QrCode, Globe, Link2, MessageCircle, RefreshCw, Trash2, Webhook, Zap } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useApi } from '../../lib/hooks';
 import { relative } from '../../lib/format';
 import { useToast } from '../../context/app';
 import { Badge, Button, Card, cx, ErrorBox, Field, Input, Modal, PageHeader, PageLoader, Select, Toggle } from '../../components/ui';
 
-type Key = 'whatsapp' | 'meta' | 'pagamentos' | 'portais' | 'webhook' | 'tracking';
+type Key = 'whatsapp' | 'meta' | 'planorapay' | 'pagamentos' | 'portais' | 'webhook' | 'tracking';
 type Log = { id: number; direction: 'entrada' | 'saida'; ok: number; summary: string; created_at: number };
 type Item = { key: Key; enabled: boolean; config: Record<string, any>; updated_at: number | null; broken: boolean; urls: Record<string, string | null>; logs: Log[] };
 type Resp = { items: Item[]; app_url: string; secure_key: boolean };
@@ -74,6 +74,24 @@ const DEFS: Record<Key, Def> = {
     ],
     note: <>Os anúncios do Instagram usam a mesma integração: o lead chega marcado como <b>Instagram</b> ou <b>Facebook</b> automaticamente.</>,
     docs: { label: 'Guia oficial de Lead Ads', href: 'https://developers.facebook.com/docs/marketing-api/guides/lead-ads/' },
+  },
+  planorapay: {
+    title: 'PlanoraPay (Pix)',
+    tagline: 'Gateway principal: cobre sinal, aluguel e taxas por Pix. O cliente abre o link, informa o CPF e paga; a confirmação é automática.',
+    icon: <QrCode className="size-5" />,
+    color: 'bg-accent-soft text-accent',
+    steps: [
+      <>Entre no painel do <b>PlanoraPay</b> e abra <b>Integração › Chaves de API</b>. Crie uma chave com as permissões <b>cobrancas:criar</b>, <b>cobrancas:ler</b> e <b>conta:ler</b>.</>,
+      <>Cole a chave abaixo. Use <code>pp_live_</code> para cobrar de verdade ou <code>pp_test_</code> para testar com Pix simulado.</>,
+      <>Em <b>Integração › Webhooks</b>, cadastre a <b>URL do webhook</b> abaixo e copie o segredo <code>whsec_</code> para o campo “Segredo do webhook”.</>,
+      <>Salve e toque em <b>Testar conexão</b>. No PlanoraPay, use <b>Enviar teste</b> no webhook: o aviso aparece no registro abaixo.</>,
+    ],
+    fields: [
+      { name: 'api_key', label: 'Chave de API', secret: true, placeholder: 'pp_live_…' },
+      { name: 'webhook_secret', label: 'Segredo do webhook', secret: true, placeholder: 'whsec_…' },
+    ],
+    copies: [{ label: 'URL do webhook', from: 'url', name: 'webhook_url' }],
+    note: <>Cada Pix vale 60 minutos, por isso o cliente recebe um link do app (válido até o vencimento da cobrança) e o Pix é gerado quando ele abre. O PlanoraPay pede o CPF do pagador; o cliente informa na própria página. Quando o PlanoraPay está ativo, ele é usado em todas as novas cobranças.</>,
   },
   pagamentos: {
     title: 'Pagamentos (Mercado Pago)',

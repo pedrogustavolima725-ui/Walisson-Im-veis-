@@ -14,7 +14,7 @@ import { crmRouter } from './routes/crm.ts';
 import { engageRouter } from './routes/engage.ts';
 import { hooksRouter, integrationsRouter, publicTracking } from './routes/integrations.ts';
 import { automationsRouter } from './routes/automations.ts';
-import { chargesRouter, myChargesRouter, paymentsHookRouter } from './routes/payments.ts';
+import { chargesRouter, myChargesRouter, paymentsHookRouter, payRouter } from './routes/payments.ts';
 import { get, run, now } from './db.ts';
 
 export function createApp() {
@@ -77,6 +77,7 @@ export function createApp() {
   api.use('/crm/automations', automationsRouter);
   api.use('/crm', chargesRouter);
   api.use('/me', myChargesRouter);
+  api.use('/pay', payRouter);
   api.use((_req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));
   api.use(errorHandler);
   app.use('/api', api);

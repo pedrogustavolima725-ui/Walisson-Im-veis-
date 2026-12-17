@@ -13,6 +13,7 @@ import {
   removeIntegration, saveIntegration, validMetaSignature, type IntegrationKey,
 } from '../lib/integrations.ts';
 import { GRAPH } from '../lib/whatsapp.ts';
+import { planoraAccount } from '../lib/payments.ts';
 
 const rawOf = (req: Request) => (req as Request & { rawBody?: Buffer }).rawBody;
 const hookUrl = (path: string) => `${config.appUrl.replace(/\/$/, '')}/api/hooks${path}`;
@@ -233,6 +234,10 @@ const SCHEMAS: Record<IntegrationKey, z.ZodTypeAny> = {
     access_token: zStr(1000).optional(), app_secret: zStr(200).optional(),
   }),
   meta: z.object({ page_id: z.string().trim().regex(/^\d{0,30}$/, 'Só números').optional(), page_access_token: zStr(1000).optional(), app_secret: zStr(200).optional() }),
+  planorapay: z.object({
+    api_key: z.string().trim().max(200).refine((v) => v === '' || /^pp_(live|test)_[\w-]{8,}$/.test(v), 'A chave começa com pp_live_ (produção) ou pp_test_ (testes)').optional(),
+    webhook_secret: z.string().trim().max(200).refine((v) => v === '' || /^whsec_[\w-]{8,}$/.test(v), 'O segredo do webhook começa com whsec_').optional(),
+  }),
   pagamentos: z.object({
     access_token: z.string().trim().max(300).refine((v) => v === '' || /^(APP_USR|TEST)-[\w-]+$/.test(v), 'O token começa com APP_USR- (produção) ou TEST- (testes)').optional(),
     webhook_secret: zStr(200).optional(),
@@ -253,6 +258,7 @@ function urlsFor(k: IntegrationKey, cfg: Record<string, any>) {
   if (k === 'portais') return { feed_url: cfg.feed_token ? hookUrl(`/portais/${cfg.feed_token}/vrsync.xml`) : null, lead_url: cfg.lead_token ? hookUrl(`/portais/lead?token=${cfg.lead_token}`) : null };
   if (k === 'webhook') return { inbound_url: hookUrl('/lead') };
   if (k === 'pagamentos') return { webhook_url: hookUrl('/pagamentos/mercadopago') };
+  if (k === 'planorapay') return { webhook_url: hookUrl('/pagamentos/planorapay') };
   return {};
 }
 
@@ -275,6 +281,7 @@ integrationsRouter.put('/:key', async (req, res) => {
       k === 'whatsapp' ? ['phone_number_id', 'access_token', 'app_secret'].filter((f) => !c[f])
       : k === 'meta' ? ['page_access_token', 'app_secret'].filter((f) => !c[f])
       : k === 'pagamentos' ? ['access_token'].filter((f) => !c[f])
+      : k === 'planorapay' ? ['api_key', 'webhook_secret'].filter((f) => !c[f])
       : k === 'webhook' ? [] : k === 'tracking' ? (!c.meta_pixel_id && !c.ga4_id ? ['meta_pixel_id'] : []) : [];
     if (missing.length) {
       await saveIntegration(k, false, {});
@@ -324,6 +331,14 @@ integrationsRouter.post('/:key/test', async (req, res) => {
       if (!r.ok) throw badRequest(`A Meta recusou: ${r.j.error?.message ?? 'token inválido'}`);
       await logEvent(k, 'saida', true, `Conexão OK: página ${r.j.name}`);
       return res.json({ ok: true, message: `Conectado à página "${r.j.name}". Os leads dos formulários dela vão cair no CRM.` });
+    }
+    if (k === 'planorapay') {
+      if (!c.api_key) throw badRequest('Informe a chave de API do PlanoraPay.');
+      const r = await planoraAccount();
+      if (!r.ok) throw badRequest(`O PlanoraPay recusou: ${r.j?.error?.message ?? 'chave inválida'}`);
+      const test = String(c.api_key).startsWith('pp_test_');
+      await logEvent(k, 'saida', true, `Conexão OK: conta ${r.j.business}`);
+      return res.json({ ok: true, message: `Conectado à conta "${r.j.business}" do PlanoraPay${test ? ' (modo de TESTE: Pix simulado, nenhum dinheiro real)' : r.j.can_sell ? '' : ' — atenção: a conta ainda não está liberada para vender'}.` });
     }
     if (k === 'pagamentos') {
       if (!c.access_token) throw badRequest('Informe o token de acesso do Mercado Pago.');

@@ -11,9 +11,9 @@ import { Page } from '../components/layout';
 export type Charge = {
   id: number; lead_id: number | null; lead_name?: string | null; payer_name?: string; description: string; kind: string; amount: number;
   status: 'pendente' | 'pago' | 'vencido' | 'cancelado' | 'estornado'; method: string | null; due_at: number | null; paid_at: number | null;
-  created_at: number; checkout_url: string | null; property_title?: string | null; agent_name?: string | null;
+  created_at: number; checkout_url: string | null; property_title?: string | null; agent_name?: string | null; provider?: 'planorapay' | 'mercadopago';
 };
-type ListResp = { items: Charge[]; ready: boolean; kinds: Record<string, string>; summary: { received_month: number; pending: number; overdue: number } };
+type ListResp = { items: Charge[]; ready: boolean; provider: 'planorapay' | 'mercadopago' | null; kinds: Record<string, string>; summary: { received_month: number; pending: number; overdue: number } };
 
 export const CHARGE_STATUS: Record<Charge['status'], { label: string; tone: Tone }> = {
   pendente: { label: 'Aguardando', tone: 'warning' },
@@ -45,8 +45,8 @@ function CentsInput({ cents, onChange, invalid }: { cents: string; onChange: (v:
 }
 
 /* ============================ Gerar cobrança (CRM) ============================ */
-export function ChargeModal({ open, onClose, lead, proposals = [], onDone }: {
-  open: boolean; onClose: () => void; onDone: () => void;
+export function ChargeModal({ open, onClose, lead, proposals = [], onDone, provider }: {
+  open: boolean; onClose: () => void; onDone: () => void; provider?: 'planorapay' | 'mercadopago' | null;
   lead: { id: number; name: string; phone: string | null; user_id: number | null };
   proposals?: { id: number; value: number; status: string; property_title: string }[];
 }) {
@@ -69,7 +69,9 @@ export function ChargeModal({ open, onClose, lead, proposals = [], onDone }: {
       onDone();
     } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
   };
-  const msg = created ? `Olá, ${firstName(lead.name)}! Segue o link para pagamento de ${created.description} (${brl(created.amount)}). Você pode pagar por Pix, cartão ou boleto, com total segurança pelo Mercado Pago:\n${created.checkout_url}` : '';
+  const msg = !created ? '' : created.provider === 'planorapay'
+    ? `Olá, ${firstName(lead.name)}! Segue o link para pagamento de ${created.description} (${brl(created.amount)}). É só abrir, informar o CPF e pagar pelo Pix. A confirmação é automática:\n${created.checkout_url}`
+    : `Olá, ${firstName(lead.name)}! Segue o link para pagamento de ${created.description} (${brl(created.amount)}). Você pode pagar por Pix, cartão ou boleto, com total segurança pelo Mercado Pago:\n${created.checkout_url}`;
 
   return (
     <Modal open={open} onClose={onClose} title={created ? 'Cobrança criada' : `Cobrar ${firstName(lead.name)}`}>
@@ -122,7 +124,7 @@ export function ChargeModal({ open, onClose, lead, proposals = [], onDone }: {
               ))}
             </div>
           )}
-          <p className="flex items-start gap-2 text-[12px] text-faint"><ShieldCheck className="mt-0.5 size-4 shrink-0" />O cliente paga no ambiente seguro do Mercado Pago (Pix, cartão em até 12x ou boleto). A confirmação chega sozinha aqui no CRM.</p>
+          <p className="flex items-start gap-2 text-[12px] text-faint"><ShieldCheck className="mt-0.5 size-4 shrink-0" />{provider === 'mercadopago' ? 'O cliente paga no ambiente seguro do Mercado Pago (Pix, cartão em até 12x ou boleto).' : 'O cliente abre o link, informa o CPF e paga pelo Pix (PlanoraPay). O Pix é gerado na hora e vale 60 minutos; o link vale até o vencimento.'} A confirmação chega sozinha aqui no CRM.</p>
           <Button className="w-full" size="lg" loading={busy} disabled={!f.description.trim() || Number(f.cents) < 100} onClick={submit} icon={<CreditCard className="size-4" />}>Gerar link de pagamento</Button>
         </div>
       )}
@@ -183,11 +185,11 @@ export function LeadCharges({ lead, proposals }: { lead: { id: number; name: str
         {data.items.map((c) => <ChargeRow key={c.id} c={c} onChange={() => reload(true)} />)}
         {!data.items.length && (
           <p className="py-3 text-center text-sm text-muted">
-            {data.ready ? 'Gere um link de pagamento de sinal, aluguel ou taxa.' : 'Ative o Mercado Pago em Integrações para cobrar pelo app.'}
+            {data.ready ? 'Gere um link de pagamento de sinal, aluguel ou taxa.' : 'Ative o PlanoraPay (ou o Mercado Pago) em Integrações para cobrar pelo app.'}
           </p>
         )}
       </div>
-      <ChargeModal open={open} onClose={() => setOpen(false)} lead={lead} proposals={proposals} onDone={() => reload(true)} />
+      <ChargeModal open={open} onClose={() => setOpen(false)} lead={lead} proposals={proposals} provider={data.provider} onDone={() => reload(true)} />
     </Card>
   );
 }
@@ -208,12 +210,12 @@ export function Charges() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Cobranças" subtitle="Sinal, entrada, aluguel e taxas pelo Mercado Pago (Pix, cartão e boleto)"
+      <PageHeader title="Cobranças" subtitle={data.provider === 'mercadopago' ? 'Sinal, entrada, aluguel e taxas pelo Mercado Pago (Pix, cartão e boleto)' : 'Sinal, entrada, aluguel e taxas por Pix (PlanoraPay)'}
         actions={<Button icon={<Plus className="size-4" />} disabled={!data.ready} onClick={() => { setLead(null); setPick(true); }}>Nova</Button>} />
       {!data.ready && (
         <Card className="flex flex-wrap items-center gap-3 p-4">
           <CreditCard className="size-5 text-accent" />
-          <p className="flex-1 text-sm text-muted">Para cobrar pelo app, conecte sua conta do Mercado Pago.</p>
+          <p className="flex-1 text-sm text-muted">Para cobrar pelo app, conecte sua conta do PlanoraPay em Integrações.</p>
           <Link to="/crm/integracoes" className="text-sm font-semibold text-accent">Abrir Integrações</Link>
         </Card>
       )}
@@ -243,7 +245,7 @@ export function Charges() {
           ))}
         </div>
       </Modal>
-      {lead && <ChargeModal open onClose={() => { setLead(null); setPick(false); }} lead={lead} onDone={() => reload(true)} />}
+      {lead && <ChargeModal open onClose={() => { setLead(null); setPick(false); }} lead={lead} provider={data.provider} onDone={() => reload(true)} />}
     </div>
   );
 }
@@ -261,7 +263,7 @@ export function MyPayments() {
 
   return (
     <Page>
-      <PageHeader title="Pagamentos" subtitle="Sinal, aluguel e taxas com segurança pelo Mercado Pago" back />
+      <PageHeader title="Pagamentos" subtitle="Sinal, aluguel e taxas com segurança" back />
       {back && (
         <Card className={cx('mb-4 flex items-center gap-3 p-4', back === 'pago' ? 'text-success' : back === 'falhou' ? 'text-danger' : 'text-warning')}>
           {back === 'pago' ? <CheckCircle2 className="size-5" /> : back === 'falhou' ? <XCircle className="size-5" /> : <Clock className="size-5" />}
@@ -288,18 +290,139 @@ export function MyPayments() {
                   </div>
                   <Badge tone={st.tone}>{st.label}</Badge>
                 </div>
-                {c.status === 'pendente' && c.checkout_url && (
+                {c.status === 'pendente' && c.checkout_url && (c.checkout_url.startsWith(location.origin) ? (
+                  <Link to={c.checkout_url.slice(location.origin.length)} className="mt-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-[15px] font-semibold text-primary-ink">
+                    Pagar com Pix
+                  </Link>
+                ) : (
                   <a href={c.checkout_url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-[15px] font-semibold text-primary-ink">
                     Pagar agora <ExternalLink className="size-4" />
                   </a>
-                )}
+                ))}
                 {c.status === 'vencido' && <p className="mt-3 text-[13px] text-danger">Prazo encerrado. Fale com seu corretor para gerar um novo link.</p>}
               </Card>
             );
           })}
-          <p className="flex items-center justify-center gap-2 pt-2 text-[12px] text-faint"><ShieldCheck className="size-4" />Pagamento processado pelo Mercado Pago. Não guardamos dados do seu cartão.</p>
+          <p className="flex items-center justify-center gap-2 pt-2 text-[12px] text-faint"><ShieldCheck className="size-4" />Pagamento processado por gateway seguro (PlanoraPay ou Mercado Pago). Não guardamos dados de cartão.</p>
         </div>
       )}
     </Page>
+  );
+}
+
+/* ============================ Página pública de pagamento (/pagar/:token) ============================ */
+type PayView = {
+  description: string; kind: string; amount: number; status: Charge['status']; provider: 'planorapay' | 'mercadopago';
+  payer_first_name: string; agent_name: string | null; due_at: number | null; paid_at: number | null; method: string | null;
+  needs: { cpf: boolean; email: boolean }; email_hint: string | null;
+  pix: { code: string; qr_svg: string | null; expires_at: number } | null; checkout_url: string | null;
+};
+const maskCpf = (v: string) => v.replace(/\D/g, '').slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+
+export function PayPage() {
+  const toast = useToast();
+  const token = location.pathname.split('/pagar/')[1]?.split(/[/?#]/)[0] ?? '';
+  const { data, error, loading, reload, setData } = useApi<PayView>(`/pay/${token}`);
+  const [cpf, setCpf] = useState('');
+  const [email, setEmail] = useState('');
+  const [errs, setErrs] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [left, setLeft] = useState(0);
+
+  // Enquanto o Pix está na tela, confere o pagamento a cada 5 segundos
+  useEffect(() => {
+    if (!data?.pix || data.status !== 'pendente') return;
+    const t = setInterval(() => reload(true), 5000);
+    return () => clearInterval(t);
+  }, [data?.pix, data?.status, reload]);
+  useEffect(() => {
+    if (!data?.pix) return;
+    const tick = () => setLeft(Math.max(0, Math.floor((data.pix!.expires_at - Date.now()) / 1000)));
+    tick();
+    const t = setInterval(tick, 1000);
+    return () => clearInterval(t);
+  }, [data?.pix]);
+
+  const genPix = async () => {
+    setBusy(true); setErrs({});
+    try { setData(await api<PayView>(`/pay/${token}/pix`, { body: { cpf: cpf || undefined, email: email || undefined } })); }
+    catch (e: any) { setErrs(e.fields ?? {}); toast(e.message, 'error'); } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="min-h-dvh bg-bg px-4 py-8 safe-bottom">
+      <div className="mx-auto max-w-md">
+        <div className="mb-6 text-center">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-accent">Walisson Imóveis</p>
+          <h1 className="mt-1 text-xl font-semibold">Pagamento</h1>
+        </div>
+        {loading && !data ? <PageLoader /> : error || !data ? <ErrorBox message={error ?? 'Link inválido'} /> : (
+          <Card className="p-5">
+            <p className="text-[13px] text-muted">Olá, {data.payer_first_name}!</p>
+            <p className="mt-1 text-3xl font-semibold tabular-nums">{brl(data.amount)}</p>
+            <p className="mt-1 text-[15px]">{data.description}</p>
+            <p className="text-xs text-muted">{KINDS[data.kind] ?? data.kind}{data.agent_name ? ` · Corretor: ${data.agent_name}` : ''}</p>
+
+            {data.status === 'pago' ? (
+              <div className="mt-5 flex flex-col items-center gap-2 rounded-2xl bg-success-soft p-6 text-center text-success">
+                <CheckCircle2 className="size-10" />
+                <p className="text-lg font-semibold">Pagamento confirmado!</p>
+                <p className="text-sm">{data.paid_at ? dateTime(data.paid_at) : ''}{data.method ? ` · ${data.method}` : ''}. Obrigado pela confiança.</p>
+              </div>
+            ) : data.status !== 'pendente' ? (
+              <p className="mt-5 rounded-2xl bg-surface-2 p-4 text-sm text-muted">
+                {data.status === 'vencido' ? 'O prazo deste pagamento acabou. Fale com seu corretor para receber um novo link.' : data.status === 'estornado' ? 'Este pagamento foi estornado.' : 'Esta cobrança foi cancelada.'}
+              </p>
+            ) : data.provider === 'mercadopago' ? (
+              data.checkout_url && (
+                <a href={data.checkout_url} className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-[15px] font-semibold text-primary-ink">
+                  Pagar com Mercado Pago <ExternalLink className="size-4" />
+                </a>
+              )
+            ) : data.pix ? (
+              <div className="mt-5 space-y-4">
+                {data.pix.qr_svg && (
+                  <div className="mx-auto w-60 rounded-2xl bg-white p-3">
+                    <img alt="QR code do Pix" className="w-full" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(data.pix.qr_svg)}`} />
+                  </div>
+                )}
+                <p className="text-center text-[13px] text-muted">Abra o app do seu banco, escolha <b className="text-text">Pix › Ler QR code</b> ou use o <b className="text-text">copia e cola</b>:</p>
+                <div className="break-all rounded-2xl border border-line bg-surface-2 p-3 font-mono text-[11px] leading-relaxed">{data.pix.code}</div>
+                <Button className="w-full" size="lg" icon={copied ? <CheckCircle2 className="size-4" /> : <Copy className="size-4" />}
+                  onClick={() => copy(data.pix!.code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); })}>
+                  {copied ? 'Copiado!' : 'Copiar código Pix'}
+                </Button>
+                <p className="flex items-center justify-center gap-2 text-[12px] text-faint">
+                  <Clock className="size-3.5" />
+                  {left > 0 ? `Válido por ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · confirmamos sozinhos quando cair` : 'Pix expirado'}
+                </p>
+                {left === 0 && <Button variant="secondary" className="w-full" loading={busy} onClick={genPix}>Gerar novo Pix</Button>}
+              </div>
+            ) : (
+              <div className="mt-5 space-y-3">
+                <p className="text-[13px] text-muted">Para gerar o Pix, o banco pede seu CPF{data.needs.email ? ' e e-mail' : ''}:</p>
+                {data.needs.cpf && (
+                  <Field label="CPF" error={errs.cpf}>
+                    <Input inputMode="numeric" autoComplete="off" value={cpf} invalid={!!errs.cpf} onChange={(e) => setCpf(maskCpf(e.target.value))} placeholder="000.000.000-00" />
+                  </Field>
+                )}
+                {data.needs.email && (
+                  <Field label="E-mail" error={errs.email}>
+                    <Input type="email" autoComplete="email" value={email} invalid={!!errs.email} onChange={(e) => setEmail(e.target.value)} placeholder="voce@exemplo.com" />
+                  </Field>
+                )}
+                {!data.needs.email && data.email_hint && <p className="text-[12px] text-faint">O comprovante vai para {data.email_hint}.</p>}
+                <Button className="w-full" size="lg" loading={busy} onClick={genPix} disabled={data.needs.cpf && cpf.replace(/\D/g, '').length !== 11}>Gerar Pix</Button>
+              </div>
+            )}
+            {data.status === 'pendente' && data.due_at && <p className="mt-4 text-center text-[11px] text-faint">Pode pagar até {dateTime(data.due_at)}</p>}
+          </Card>
+        )}
+        <p className="mt-5 flex items-center justify-center gap-2 text-center text-[12px] text-faint">
+          <ShieldCheck className="size-4 shrink-0" />Pagamento seguro {data?.provider === 'mercadopago' ? 'pelo Mercado Pago' : 'via Pix pelo PlanoraPay'}. Seu CPF é usado só para emitir o Pix.
+        </p>
+      </div>
+    </div>
   );
 }
