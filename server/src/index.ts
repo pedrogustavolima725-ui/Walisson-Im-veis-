@@ -4,6 +4,7 @@ import { get, isRemoteDb, ready } from './db.ts';
 import { bootstrap } from './bootstrap.ts';
 import { seed } from './seed.ts';
 import { startFollowupReminders } from './lib/followup.ts';
+import { startAutomations } from './lib/automations.ts';
 
 await ready;
 console.log(`  Banco de dados: ${isRemoteDb ? 'Turso (nuvem)' : 'arquivo local'}`);
@@ -18,6 +19,7 @@ createApp().listen(config.port, () => {
   if (!config.isProd) console.log('  Front-end (dev): http://localhost:5173\n');
   keepAwake();
   startFollowupReminders();
+  startAutomations();
 });
 
 /**

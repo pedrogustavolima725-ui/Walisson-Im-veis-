@@ -147,6 +147,28 @@ CREATE TABLE IF NOT EXISTS integrations (
   config TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS automations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  trigger TEXT NOT NULL,
+  conditions TEXT NOT NULL DEFAULT '{}',
+  actions TEXT NOT NULL DEFAULT '[]',
+  runs INTEGER NOT NULL DEFAULT 0,
+  last_run_at INTEGER,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS automation_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  automation_id INTEGER NOT NULL REFERENCES automations(id) ON DELETE CASCADE,
+  lead_id INTEGER,
+  ok INTEGER NOT NULL DEFAULT 1,
+  detail TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_automation_runs ON automation_runs(automation_id, lead_id, created_at);
 CREATE TABLE IF NOT EXISTS integration_logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   key TEXT NOT NULL,

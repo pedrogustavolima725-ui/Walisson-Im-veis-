@@ -25,6 +25,7 @@ const crmAdmin = () => import('./pages/crm/admin');
 const messages = () => import('./pages/messages');
 const legal = () => import('./pages/legal');
 const integrations = () => import('./pages/crm/integrations');
+const automations = () => import('./pages/crm/automations');
 
 const guard = (el: React.ReactNode) => <RequireAuth>{el}</RequireAuth>;
 
@@ -117,6 +118,7 @@ const router = (DEMO ? createMemoryRouter : createBrowserRouter)([
           { path: 'equipe', element: lz(crmAdmin, 'Team') },
           { path: 'seguranca', element: lz(crmAdmin, 'SecurityCenter') },
           { path: 'integracoes', element: lz(integrations, 'Integrations') },
+          { path: 'automacoes', element: lz(automations, 'Automations') },
           { path: '*', element: <Navigate to="/crm" replace /> },
         ],
       },
