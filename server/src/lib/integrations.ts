@@ -8,13 +8,14 @@ import { onEvent, type BusEvent } from './bus.ts';
  * Integrações externas (WhatsApp Business, Meta Lead Ads, portais, webhooks, Pixel/Analytics).
  * As credenciais ficam no banco criptografadas (AES-256-GCM) com a chave APP_SECRET do servidor.
  */
-export type IntegrationKey = 'whatsapp' | 'meta' | 'portais' | 'webhook' | 'tracking';
-export const INTEGRATION_KEYS: IntegrationKey[] = ['whatsapp', 'meta', 'portais', 'webhook', 'tracking'];
+export type IntegrationKey = 'whatsapp' | 'meta' | 'pagamentos' | 'portais' | 'webhook' | 'tracking';
+export const INTEGRATION_KEYS: IntegrationKey[] = ['whatsapp', 'meta', 'pagamentos', 'portais', 'webhook', 'tracking'];
 
 /** Campos secretos: nunca voltam para a tela (só os 4 últimos caracteres). */
 export const SECRET_FIELDS: Record<IntegrationKey, string[]> = {
   whatsapp: ['access_token', 'app_secret'],
   meta: ['page_access_token', 'app_secret'],
+  pagamentos: ['access_token', 'webhook_secret'],
   portais: [],
   webhook: ['outbound_secret'],
   tracking: [],
@@ -23,6 +24,7 @@ export const SECRET_FIELDS: Record<IntegrationKey, string[]> = {
 const GENERATED: Record<IntegrationKey, string[]> = {
   whatsapp: ['verify_token'],
   meta: ['verify_token'],
+  pagamentos: [],
   portais: ['feed_token', 'lead_token'],
   webhook: ['inbound_token', 'outbound_secret'],
   tracking: [],

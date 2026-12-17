@@ -26,6 +26,7 @@ const messages = () => import('./pages/messages');
 const legal = () => import('./pages/legal');
 const integrations = () => import('./pages/crm/integrations');
 const automations = () => import('./pages/crm/automations');
+const payments = () => import('./pages/payments');
 
 const guard = (el: React.ReactNode) => <RequireAuth>{el}</RequireAuth>;
 
@@ -81,6 +82,7 @@ const router = (DEMO ? createMemoryRouter : createBrowserRouter)([
           { path: '/favoritos', element: guard(lz(client, 'Favorites')) },
           { path: '/visitas', element: guard(lz(client, 'Visits')) },
           { path: '/propostas', element: guard(lz(client, 'Proposals')) },
+          { path: '/pagamentos', element: guard(lz(payments, 'MyPayments')) },
           { path: '/alertas', element: guard(lz(client, 'Alerts')) },
           { path: '/notificacoes', element: guard(lz(client, 'Notifications')) },
           { path: '/anunciar', element: guard(lz(client, 'Announce')) },
@@ -119,6 +121,7 @@ const router = (DEMO ? createMemoryRouter : createBrowserRouter)([
           { path: 'seguranca', element: lz(crmAdmin, 'SecurityCenter') },
           { path: 'integracoes', element: lz(integrations, 'Integrations') },
           { path: 'automacoes', element: lz(automations, 'Automations') },
+          { path: 'cobrancas', element: lz(payments, 'Charges') },
           { path: '*', element: <Navigate to="/crm" replace /> },
         ],
       },

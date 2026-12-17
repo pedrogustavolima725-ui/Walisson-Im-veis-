@@ -14,6 +14,7 @@ import { crmRouter } from './routes/crm.ts';
 import { engageRouter } from './routes/engage.ts';
 import { hooksRouter, integrationsRouter, publicTracking } from './routes/integrations.ts';
 import { automationsRouter } from './routes/automations.ts';
+import { chargesRouter, myChargesRouter, paymentsHookRouter } from './routes/payments.ts';
 import { get, run, now } from './db.ts';
 
 export function createApp() {
@@ -55,6 +56,7 @@ export function createApp() {
   app.use(cookieParser());
 
   // Webhooks chamados por outros serviços (WhatsApp, Meta, portais, Zapier...): sem sessão/CSRF
+  hooksRouter.use(paymentsHookRouter);
   hooksRouter.use(errorHandler);
   app.use('/api/hooks', hooksRouter);
 
@@ -73,6 +75,8 @@ export function createApp() {
   api.use('/crm', engageRouter);
   api.use('/crm/integrations', integrationsRouter);
   api.use('/crm/automations', automationsRouter);
+  api.use('/crm', chargesRouter);
+  api.use('/me', myChargesRouter);
   api.use((_req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));
   api.use(errorHandler);
   app.use('/api', api);

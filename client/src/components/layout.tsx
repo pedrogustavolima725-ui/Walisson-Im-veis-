@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell, Building2, CalendarDays, ClipboardList, FileSignature, GitCompareArrows, Heart, Home, LayoutDashboard, LogOut, Menu,
-  MessageCircle, Moon, Search, ShieldCheck, Sun, User, Users, UsersRound, X, Calculator, Megaphone, BellRing, ArrowLeftRight, AlarmClock, Send, MessageSquareText, Plug, Bot,
+  MessageCircle, Moon, Search, ShieldCheck, Sun, User, Users, UsersRound, X, Calculator, Megaphone, BellRing, ArrowLeftRight, AlarmClock, Send, MessageSquareText, Plug, Bot, Wallet,
 } from 'lucide-react';
 import { useAuth, useCompare, useCounts, useTheme, type Role } from '../context/app';
 import { Avatar, cx, PageLoader } from './ui';
@@ -171,6 +171,7 @@ export function AppLayout() {
     { to: '/favoritos', label: 'Favoritos', icon: Heart },
     { to: '/visitas', label: 'Minhas visitas', icon: CalendarDays },
     { to: '/propostas', label: 'Propostas', icon: FileSignature },
+    { to: '/pagamentos', label: 'Pagamentos', icon: Wallet },
     { to: '/mensagens', label: 'Mensagens', icon: MessageCircle, badge: unreadMessages },
     { to: '/alertas', label: 'Alertas de busca', icon: BellRing },
     { to: '/comparar', label: 'Comparar', icon: GitCompareArrows },
@@ -222,6 +223,7 @@ export function CrmLayout() {
     { to: '/crm/agenda', label: 'Agenda & Tarefas', icon: CalendarDays },
     { to: '/crm/imoveis', label: 'Imóveis', icon: Building2 },
     { to: '/crm/propostas', label: 'Propostas', icon: FileSignature },
+    { to: '/crm/cobrancas', label: 'Cobranças', icon: Wallet },
     { to: '/crm/clientes', label: 'Clientes', icon: UsersRound },
     { to: '/crm/mensagens', label: 'Mensagens', icon: MessageCircle, badge: unreadMessages },
     { to: '/crm/equipe', label: 'Equipe', icon: ClipboardList, roles: ['admin'] },

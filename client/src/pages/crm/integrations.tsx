@@ -1,17 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Activity, BarChart3, Check, Copy, ExternalLink, Globe, Link2, MessageCircle, RefreshCw, Trash2, Webhook, Zap } from 'lucide-react';
+import { Activity, BarChart3, Check, Copy, CreditCard, ExternalLink, Globe, Link2, MessageCircle, RefreshCw, Trash2, Webhook, Zap } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useApi } from '../../lib/hooks';
 import { relative } from '../../lib/format';
 import { useToast } from '../../context/app';
 import { Badge, Button, Card, cx, ErrorBox, Field, Input, Modal, PageHeader, PageLoader, Select, Toggle } from '../../components/ui';
 
-type Key = 'whatsapp' | 'meta' | 'portais' | 'webhook' | 'tracking';
+type Key = 'whatsapp' | 'meta' | 'pagamentos' | 'portais' | 'webhook' | 'tracking';
 type Log = { id: number; direction: 'entrada' | 'saida'; ok: number; summary: string; created_at: number };
 type Item = { key: Key; enabled: boolean; config: Record<string, any>; updated_at: number | null; broken: boolean; urls: Record<string, string | null>; logs: Log[] };
 type Resp = { items: Item[]; app_url: string; secure_key: boolean };
 
-type FieldDef = { name: string; label: string; secret?: boolean; hint?: string; placeholder?: string; options?: { value: string; label: string }[] };
+type FieldDef = { name: string; label: string; secret?: boolean; hint?: string; placeholder?: string; options?: { value: string; label: string }[]; number?: boolean; bool?: boolean };
 type CopyDef = { label: string; from: 'url' | 'config'; name: string; regen?: boolean; hint?: string };
 type Def = { title: string; tagline: string; icon: ReactNode; color: string; steps: ReactNode[]; fields: FieldDef[]; copies: CopyDef[]; note?: ReactNode; docs?: { label: string; href: string } };
 
@@ -74,6 +74,27 @@ const DEFS: Record<Key, Def> = {
     ],
     note: <>Os anúncios do Instagram usam a mesma integração: o lead chega marcado como <b>Instagram</b> ou <b>Facebook</b> automaticamente.</>,
     docs: { label: 'Guia oficial de Lead Ads', href: 'https://developers.facebook.com/docs/marketing-api/guides/lead-ads/' },
+  },
+  pagamentos: {
+    title: 'Pagamentos (Mercado Pago)',
+    tagline: 'Cobre sinal, entrada, aluguel e taxas por Pix, cartão em até 12x ou boleto, com confirmação automática.',
+    icon: <CreditCard className="size-5" />,
+    color: 'bg-[#00B1EA]/15 text-[#00B1EA]',
+    steps: [
+      <>Entre em <b>mercadopago.com.br/developers</b> com a conta da imobiliária e abra <b>Suas integrações › Criar aplicação</b> (tipo <b>Pagamentos on-line</b>, produto <b>Checkout Pro</b>).</>,
+      <>Em <b>Credenciais de produção</b>, copie o <b>Access Token</b> (começa com <code>APP_USR-</code>) e cole abaixo. Para testar sem dinheiro real, use as credenciais de teste (<code>TEST-</code>).</>,
+      <>Em <b>Webhooks › Configurar notificações</b>, cole a <b>URL de notificação</b> abaixo e marque o evento <b>Pagamentos</b>. Copie a <b>assinatura secreta</b> gerada e cole no campo “Chave secreta do webhook”.</>,
+      <>Salve e toque em <b>Testar conexão</b>. Pronto: no detalhe de cada lead aparece o botão <b>Cobrar</b>.</>,
+    ],
+    fields: [
+      { name: 'access_token', label: 'Access Token', secret: true, placeholder: 'APP_USR-…' },
+      { name: 'webhook_secret', label: 'Chave secreta do webhook (recomendado)', secret: true },
+      { name: 'max_installments', label: 'Parcelas no cartão (máximo)', number: true, options: Array.from({ length: 12 }, (_, n) => ({ value: String(n + 1), label: n ? `Até ${n + 1}x` : 'Só à vista' })) },
+      { name: 'boleto', label: 'Aceitar boleto', bool: true, options: [{ value: 'true', label: 'Sim' }, { value: 'false', label: 'Não (só Pix e cartão)' }] },
+    ],
+    copies: [{ label: 'URL de notificação (Webhook)', from: 'url', name: 'webhook_url' }],
+    note: <>O dinheiro cai direto na conta Mercado Pago da imobiliária; as taxas são as do seu plano no Mercado Pago. O app nunca vê nem guarda dados de cartão. A confirmação é sempre conferida na API do Mercado Pago antes de marcar como pago.</>,
+    docs: { label: 'Documentação do Checkout Pro', href: 'https://www.mercadopago.com.br/developers/pt/docs/checkout-pro/landing' },
   },
   portais: {
     title: 'Portais imobiliários',
@@ -178,7 +199,7 @@ function Editor({ item, onClose, onSaved }: { item: Item; onClose: () => void; o
   const toast = useToast();
   const [enabled, setEnabled] = useState(item.enabled || !item.updated_at);
   const [form, setForm] = useState<Record<string, string>>(() =>
-    Object.fromEntries(def.fields.map((f) => [f.name, f.secret ? '' : String(item.config[f.name] ?? (f.options ? f.options[0].value : ''))])),
+    Object.fromEntries(def.fields.map((f) => [f.name, f.secret ? '' : String(item.config[f.name] ?? (f.bool ? 'true' : f.number && f.options ? f.options.at(-1)!.value : f.options ? f.options[0].value : ''))])),
   );
   const [events, setEvents] = useState<string[]>(Array.isArray(item.config.events) ? item.config.events : ['lead.created']);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -189,6 +210,10 @@ function Editor({ item, onClose, onSaved }: { item: Item; onClose: () => void; o
     setErrors({});
     try {
       const config: Record<string, unknown> = { ...form };
+      for (const f of def.fields) {
+        if (f.number) config[f.name] = Number(form[f.name]);
+        if (f.bool) config[f.name] = form[f.name] === 'true';
+      }
       if (item.key === 'webhook') config.events = events;
       await api(`/crm/integrations/${item.key}`, { method: 'PUT', body: { enabled, config } });
       toast(enabled ? `${def.title}: integração ativada.` : 'Configuração salva (desativada).');

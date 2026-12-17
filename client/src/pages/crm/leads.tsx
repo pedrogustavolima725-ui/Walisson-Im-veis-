@@ -10,6 +10,7 @@ import { brl, dateShort, dateTime, maskPhone, PAYMENT_LABEL, PROPOSAL_LABEL, rel
 import { useAuth, useToast } from '../../context/app';
 import { Avatar, Badge, Button, Card, cx, Empty, ErrorBox, Field, Img, Input, Modal, PageHeader, PageLoader, Select, statusTone, Textarea } from '../../components/ui';
 import { FollowupCard, MessageComposer } from './engage';
+import { LeadCharges } from '../payments';
 
 export type Lead = {
   id: number; name: string; email: string | null; phone: string | null; source: string; stage: string; temperature: string; interest: string; budget: number | null;
@@ -381,6 +382,8 @@ export function LeadDetail() {
                 {!l.visits.length && !l.proposals.length && <p className="py-4 text-center text-sm text-muted">Nenhuma visita ou proposta ainda.</p>}
               </div>
             </Card>
+
+            <LeadCharges lead={l} proposals={l.proposals} />
           </div>
 
           {/* Timeline */}

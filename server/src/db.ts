@@ -147,6 +147,32 @@ CREATE TABLE IF NOT EXISTS integrations (
   config TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS charges (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  lead_id INTEGER REFERENCES leads(id) ON DELETE SET NULL,
+  client_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  property_id INTEGER REFERENCES properties(id) ON DELETE SET NULL,
+  proposal_id INTEGER REFERENCES proposals(id) ON DELETE SET NULL,
+  agent_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  payer_name TEXT NOT NULL,
+  payer_email TEXT,
+  description TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'sinal',
+  amount REAL NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pendente',
+  provider TEXT NOT NULL DEFAULT 'mercadopago',
+  provider_ref TEXT,
+  provider_payment_id TEXT,
+  checkout_url TEXT,
+  method TEXT,
+  due_at INTEGER,
+  paid_at INTEGER,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_charges_lead ON charges(lead_id);
+CREATE INDEX IF NOT EXISTS idx_charges_client ON charges(client_id);
 CREATE TABLE IF NOT EXISTS automations (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,

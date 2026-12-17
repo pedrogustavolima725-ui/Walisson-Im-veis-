@@ -233,6 +233,12 @@ const SCHEMAS: Record<IntegrationKey, z.ZodTypeAny> = {
     access_token: zStr(1000).optional(), app_secret: zStr(200).optional(),
   }),
   meta: z.object({ page_id: z.string().trim().regex(/^\d{0,30}$/, 'Só números').optional(), page_access_token: zStr(1000).optional(), app_secret: zStr(200).optional() }),
+  pagamentos: z.object({
+    access_token: z.string().trim().max(300).refine((v) => v === '' || /^(APP_USR|TEST)-[\w-]+$/.test(v), 'O token começa com APP_USR- (produção) ou TEST- (testes)').optional(),
+    webhook_secret: zStr(200).optional(),
+    max_installments: z.number().int().min(1).max(12).optional(),
+    boleto: z.boolean().optional(),
+  }),
   portais: z.object({ publish: z.enum(['todos', 'destaques']).optional() }),
   webhook: z.object({ outbound_url: https.optional(), events: z.array(z.string().max(40)).max(20).optional() }),
   tracking: z.object({
@@ -246,6 +252,7 @@ function urlsFor(k: IntegrationKey, cfg: Record<string, any>) {
   if (k === 'meta') return { callback_url: hookUrl('/meta') };
   if (k === 'portais') return { feed_url: cfg.feed_token ? hookUrl(`/portais/${cfg.feed_token}/vrsync.xml`) : null, lead_url: cfg.lead_token ? hookUrl(`/portais/lead?token=${cfg.lead_token}`) : null };
   if (k === 'webhook') return { inbound_url: hookUrl('/lead') };
+  if (k === 'pagamentos') return { webhook_url: hookUrl('/pagamentos/mercadopago') };
   return {};
 }
 
@@ -267,6 +274,7 @@ integrationsRouter.put('/:key', async (req, res) => {
     const missing =
       k === 'whatsapp' ? ['phone_number_id', 'access_token', 'app_secret'].filter((f) => !c[f])
       : k === 'meta' ? ['page_access_token', 'app_secret'].filter((f) => !c[f])
+      : k === 'pagamentos' ? ['access_token'].filter((f) => !c[f])
       : k === 'webhook' ? [] : k === 'tracking' ? (!c.meta_pixel_id && !c.ga4_id ? ['meta_pixel_id'] : []) : [];
     if (missing.length) {
       await saveIntegration(k, false, {});
@@ -316,6 +324,15 @@ integrationsRouter.post('/:key/test', async (req, res) => {
       if (!r.ok) throw badRequest(`A Meta recusou: ${r.j.error?.message ?? 'token inválido'}`);
       await logEvent(k, 'saida', true, `Conexão OK: página ${r.j.name}`);
       return res.json({ ok: true, message: `Conectado à página "${r.j.name}". Os leads dos formulários dela vão cair no CRM.` });
+    }
+    if (k === 'pagamentos') {
+      if (!c.access_token) throw badRequest('Informe o token de acesso do Mercado Pago.');
+      const r = await fetch('https://api.mercadopago.com/users/me', { headers: { authorization: `Bearer ${c.access_token}` }, signal: AbortSignal.timeout(15_000) });
+      const j: any = await r.json().catch(() => ({}));
+      if (!r.ok) throw badRequest(`O Mercado Pago recusou: ${j.message ?? 'token inválido'}`);
+      const test = String(c.access_token).startsWith('TEST-');
+      await logEvent(k, 'saida', true, `Conexão OK: conta ${j.nickname ?? j.id}`);
+      return res.json({ ok: true, message: `Conectado à conta ${j.nickname ?? j.id} do Mercado Pago${test ? ' (modo de TESTE: nenhum dinheiro real é cobrado)' : ''}.` });
     }
     if (k === 'webhook') {
       if (!c.outbound_url) throw badRequest('Informe o endereço do webhook de saída.');
