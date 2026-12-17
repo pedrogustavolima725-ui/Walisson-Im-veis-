@@ -268,7 +268,7 @@ export function Terms() {
         <p>Estes termos regem o uso do site e do aplicativo da <B><Identity /></B>. Ao criar uma conta ou usar o app, você concorda com eles e com a nossa{' '}
           <Link to="/privacidade" className="font-semibold text-accent hover:underline">Política de Privacidade</Link>.</p>
         <Sec id="servico" n={1} title="O serviço">
-          <p>O app permite buscar imóveis, salvar favoritos, agendar visitas, conversar com corretores, enviar propostas, simular financiamentos e anunciar imóveis para avaliação. O uso é gratuito para clientes.</p>
+          <p>O app permite buscar imóveis, salvar favoritos, agendar visitas, conversar com corretores, enviar propostas, e simular financiamentos. O uso é gratuito para clientes.</p>
         </Sec>
         <Sec id="conta" n={2} title="Sua conta">
           <List items={[
@@ -280,10 +280,10 @@ export function Terms() {
         </Sec>
         <Sec id="anuncios" n={3} title="Anúncios e informações dos imóveis">
           <List items={[
-            'As informações dos anúncios são fornecidas pelos proprietários e conferidas pela nossa equipe, mas podem sofrer alterações de valor, disponibilidade e condições sem aviso prévio.',
+            'As informações dos anúncios são conferidas pela nossa equipe, mas podem sofrer alterações de valor, disponibilidade e condições sem aviso prévio.',
             'Fotos, plantas e descrições são ilustrativas. Confirme os detalhes na visita e na documentação do imóvel.',
             'A localização no mapa é aproximada; o endereço exato é informado pelo corretor.',
-            'Ao anunciar um imóvel, você declara ter direito de oferecê-lo e autoriza a publicação das fotos e informações após nossa avaliação.',
+            'Os imóveis são cadastrados e publicados exclusivamente pela administração da Walisson Imóveis.',
           ]} />
         </Sec>
         <Sec id="propostas" n={4} title="Visitas, propostas e simulações">

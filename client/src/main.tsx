@@ -86,7 +86,7 @@ const router = (DEMO ? createMemoryRouter : createBrowserRouter)([
           { path: '/pagamentos', element: guard(lz(payments, 'MyPayments')) },
           { path: '/alertas', element: guard(lz(client, 'Alerts')) },
           { path: '/notificacoes', element: guard(lz(client, 'Notifications')) },
-          { path: '/anunciar', element: guard(lz(client, 'Announce')) },
+          { path: '/anunciar', element: <Navigate to="/crm/imoveis/novo" replace /> },
           { path: '/mensagens', element: guard(lz(messages, 'Messages')) },
           { path: '/mensagens/:id', element: guard(lz(messages, 'Messages')) },
           { path: '/perfil', element: guard(lz(account, 'Profile')) },

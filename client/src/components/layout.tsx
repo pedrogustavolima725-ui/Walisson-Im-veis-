@@ -177,7 +177,7 @@ export function AppLayout() {
     { to: '/comparar', label: 'Comparar', icon: GitCompareArrows },
     { to: '/simulador', label: 'Simulador', icon: Calculator },
     { to: '/corretores', label: 'Corretores', icon: UsersRound },
-    { to: '/anunciar', label: 'Anunciar imóvel', icon: Megaphone },
+    ...(user?.role === 'admin' ? [{ to: '/crm/imoveis/novo', label: 'Anunciar imóvel', icon: Megaphone }] : []),
     { to: '/perfil', label: 'Minha conta', icon: User },
   ];
   const bottom: NavItem[] = [

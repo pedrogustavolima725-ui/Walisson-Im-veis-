@@ -40,7 +40,7 @@ export function Profile() {
     { to: '/visitas', icon: CalendarDays, label: 'Minhas visitas' },
     { to: '/propostas', icon: FileSignature, label: 'Minhas propostas' },
     { to: '/alertas', icon: BellRing, label: 'Alertas de busca' },
-    { to: '/anunciar', icon: Megaphone, label: 'Anunciar meu imóvel' },
+    ...(user!.role === 'admin' ? [{ to: '/crm/imoveis/novo', icon: Megaphone, label: 'Anunciar imóvel' }] : []),
     { to: '/perfil/seguranca', icon: ShieldCheck, label: 'Segurança da conta', badge: user!.totp_enabled ? undefined : 'Ative o 2FA' },
     { to: '/perfil/privacidade', icon: UserRound, label: 'Privacidade e dados (LGPD)' },
   ];

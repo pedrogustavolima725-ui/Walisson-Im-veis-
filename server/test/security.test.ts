@@ -261,13 +261,21 @@ test('CPF/CNPJ: validado e nunca exposto ao público', async () => {
   assert.equal(team.body.find((u: any) => u.email === 'docbom@x.com').document, '11144477735');
 });
 
-test('imóvel enviado por cliente: aprovar e reprovar', async () => {
+test('só o admin anuncia; imóveis pendentes: aprovar e reprovar', async () => {
   const dono = new Client();
   await dono.req('/auth/register', { body: { name: 'Dono do Imovel', email: 'dono.imovel@x.com', phone: '(11) 98888-0000', password: 'SenhaForte2026', acceptTerms: true } });
-  const enviar = (title: string) => dono.req('/properties/submit', { body: { title, purpose: 'venda', type: 'casa', price: 350000, city: 'Brasília', state: 'DF', bedrooms: 2, bathrooms: 1, parking: 1, area: 80 } });
-  const a = await enviar('Casa enviada para aprovar');
-  const r = await enviar('Casa enviada para reprovar');
-  assert.equal(a.status, 201);
+  const corpo = (title: string) => ({ body: { title, purpose: 'venda', type: 'casa', price: 350000, city: 'Brasília', state: 'DF', bedrooms: 2, bathrooms: 1, parking: 1, area: 80 } });
+  // cliente não anuncia: só o administrador cadastra imóveis
+  assert.equal((await dono.req('/properties/submit', corpo('Casa do cliente'))).status, 403);
+  // imóveis "pendentes" antigos (enviados antes da mudança) continuam podendo ser avaliados
+  const { run: dbRun, get: dbGet, now: dbNow } = await import('../src/db.ts');
+  const donoId = (await dbGet<{ id: number }>("SELECT id FROM users WHERE email = 'dono.imovel@x.com'"))!.id;
+  const pendente = async (title: string) => ({ body: { id: (await dbRun(
+    "INSERT INTO properties (code, title, purpose, type, status, price, city, state, owner_id, created_at, updated_at) VALUES (?,?, 'venda', 'casa', 'pendente', 350000, 'Brasília', 'DF', ?, ?, ?)",
+    'WI-T' + Math.floor(Math.random() * 1e6), title, donoId, dbNow(), dbNow(),
+  )).id } });
+  const a = await pendente('Casa enviada para aprovar');
+  const r = await pendente('Casa enviada para reprovar');
   assert.equal((await new Client().req(`/properties/${a.body.id}`)).status, 404, 'em análise não aparece ao público');
 
   const admin = new Client();

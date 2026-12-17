@@ -1,18 +1,18 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Bell, BellRing, CalendarDays, CalendarX2, Check, Clock, FileSignature, GitCompareArrows, Heart, ImagePlus, Loader2, MapPin, Megaphone,
+  Bell, BellRing, CalendarDays, CalendarX2, Check, Clock, FileSignature, GitCompareArrows, Heart, MapPin, Megaphone,
   MessageCircle, Phone, Search, Star, Trash2, UsersRound, X,
 } from 'lucide-react';
-import { api, qs, uploadImages } from '../lib/api';
+import { api, qs } from '../lib/api';
 import { useApi } from '../lib/hooks';
 import {
   brl, dateShort, PAYMENT_LABEL, priceSuffix, PROPOSAL_LABEL, PURPOSE_LABEL, relative, STATUS_LABEL, time, TYPE_LABEL, VISIT_LABEL, weekday, whatsappLink,
 } from '../lib/format';
 import { useAuth, useCompare, useCounts, useToast } from '../context/app';
-import { Avatar, Badge, Button, Card, cx, Empty, ErrorBox, Field, Img, Input, Modal, MoneyInput, PageHeader, PageLoader, Select, Skeleton, statusTone, Tabs, Textarea, Toggle } from '../components/ui';
+import { Avatar, Badge, Button, Card, cx, Empty, ErrorBox, Field, Img, Input, Modal, PageHeader, PageLoader, Skeleton, statusTone, Tabs, Textarea, Toggle } from '../components/ui';
 import { Page } from '../components/layout';
-import { PropertyCard, PropertyRow, simulate, type PropertySummary } from '../components/property';
+import { PropertyCard, simulate, type PropertySummary } from '../components/property';
 import { Range } from './property';
 
 /* ============================ Favoritos ============================ */
@@ -383,109 +383,6 @@ export function Agents() {
           ))}
         </div>
       )}
-    </Page>
-  );
-}
-
-/* ============================ Anunciar imóvel ============================ */
-export function Announce() {
-  const toast = useToast();
-  const mine = useApi<PropertySummary[]>('/properties/mine/submissions');
-  const [f, setF] = useState({ title: '', purpose: 'venda', type: 'casa', price: '', bedrooms: '2', bathrooms: '1', parking: '1', area: '', neighborhood: '', city: '', state: '', address: '', description: '' });
-  const [images, setImages] = useState<string[]>([]);
-  const [uploading, setUploading] = useState(false);
-  const [fields, setFields] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(false);
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
-  const onFiles = async (files: FileList | null) => {
-    if (!files?.length) return;
-    setUploading(true);
-    try { const urls = await uploadImages(files); setImages((cur) => [...cur, ...urls].slice(0, 12)); } catch (e: any) { toast(e.message, 'error'); } finally { setUploading(false); }
-  };
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true); setFields({});
-    try {
-      await api('/properties/submit', { body: { ...f, price: Number(f.price), bedrooms: Number(f.bedrooms), bathrooms: Number(f.bathrooms), parking: Number(f.parking), area: Number(f.area) || 0, images } });
-      toast('Imóvel enviado! Nossa equipe fará a avaliação e entrará em contato.');
-      setF({ ...f, title: '', price: '', area: '', description: '', address: '' });
-      setImages([]);
-      mine.reload();
-    } catch (e: any) { setFields(e.fields ?? {}); toast(e.message, 'error'); } finally { setLoading(false); }
-  };
-  return (
-    <Page>
-      <PageHeader title="Anunciar meu imóvel" subtitle="Venda ou alugue com a Walisson Imóveis. Avaliação gratuita e fotos profissionais." />
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <Card className="p-5 md:p-6">
-          <form onSubmit={submit} className="space-y-4">
-            <Field label="Título do anúncio" error={fields.title}><Input value={f.title} onChange={set('title')} placeholder="Ex.: Casa com quintal perto do centro" maxLength={140} /></Field>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Finalidade"><Select value={f.purpose} onChange={set('purpose')}>{Object.entries(PURPOSE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
-              <Field label="Tipo"><Select value={f.type} onChange={set('type')}>{Object.entries(TYPE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
-              <Field label="Valor pretendido" error={fields.price}><MoneyInput value={f.price} onChange={(v) => setF({ ...f, price: v })} invalid={!!fields.price} placeholder="0" /></Field>
-            </div>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <Field label="Quartos"><Input type="number" min={0} value={f.bedrooms} onChange={set('bedrooms')} /></Field>
-              <Field label="Banheiros"><Input type="number" min={0} value={f.bathrooms} onChange={set('bathrooms')} /></Field>
-              <Field label="Vagas"><Input type="number" min={0} value={f.parking} onChange={set('parking')} /></Field>
-              <Field label="Área (m²)"><Input inputMode="numeric" value={f.area} onChange={(e) => setF({ ...f, area: e.target.value.replace(/\D/g, '').slice(0, 7) })} /></Field>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-[1fr_1fr_90px]">
-              <Field label="Bairro"><Input value={f.neighborhood} onChange={set('neighborhood')} /></Field>
-              <Field label="Cidade" error={fields.city}><Input value={f.city} onChange={set('city')} /></Field>
-              <Field label="UF"><Input value={f.state} onChange={set('state')} maxLength={2} className="uppercase" /></Field>
-            </div>
-            <Field label="Endereço (visível apenas para a equipe)"><Input value={f.address} onChange={set('address')} /></Field>
-            <Field label="Descrição"><Textarea value={f.description} onChange={set('description')} maxLength={5000} placeholder="Conte os diferenciais do imóvel..." /></Field>
-            <div>
-              <p className="mb-2 text-[13px] font-medium text-muted">Fotos (JPG, PNG ou WEBP · até 8 MB cada)</p>
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                {images.map((u) => (
-                  <div key={u} className="relative aspect-square overflow-hidden rounded-2xl">
-                    <Img src={u} alt="" className="size-full" />
-                    <button type="button" onClick={() => setImages(images.filter((x) => x !== u))} aria-label="Remover foto" className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-full bg-black/60 text-white"><X className="size-3.5" /></button>
-                  </div>
-                ))}
-                <label className="grid aspect-square cursor-pointer place-items-center rounded-2xl border border-dashed border-line-strong text-muted hover:text-text">
-                  {uploading ? <Loader2 className="size-6 animate-spin" /> : <span className="flex flex-col items-center gap-1 text-xs"><ImagePlus className="size-6" />Adicionar</span>}
-                  <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" onChange={(e) => onFiles(e.target.files)} />
-                </label>
-              </div>
-            </div>
-            <Button type="submit" size="lg" className="w-full" loading={loading || uploading} disabled={uploading}>{uploading ? 'Enviando fotos…' : 'Enviar para avaliação'}</Button>
-          </form>
-        </Card>
-        <div className="space-y-4">
-          <Card className="p-5">
-            <h3 className="font-semibold">Como funciona</h3>
-            <ol className="mt-3 space-y-3 text-sm text-muted">
-              {['Você envia os dados e fotos do imóvel.', 'Um corretor entra em contato e agenda a avaliação.', 'Fazemos fotos profissionais e publicamos o anúncio.', 'Você acompanha visitas e propostas pelo app.'].map((t, i) => (
-                <li key={t} className="flex gap-3"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-bold text-accent">{i + 1}</span>{t}</li>
-              ))}
-            </ol>
-          </Card>
-          {!!mine.data?.length && (
-            <div>
-              <h3 className="mb-3 font-semibold">Meus anúncios</h3>
-              <div className="space-y-3">
-                {mine.data.map((p) => {
-                  const note = (p as PropertySummary & { review_note?: string | null }).review_note;
-                  const rejected = p.status === 'inativo' && !!note;
-                  const label = p.status === 'disponivel' ? 'Publicado' : p.status === 'pendente' ? 'Em análise' : rejected ? 'Não aprovado' : STATUS_LABEL[p.status];
-                  return (
-                    <div key={p.id} className="space-y-1.5">
-                      <PropertyRow p={p} right={<Badge tone={rejected ? 'danger' : statusTone(p.status)}>{label}</Badge>} />
-                      {rejected && <p className="rounded-2xl bg-danger-soft px-3 py-2 text-xs text-danger">Motivo: {note}. Você pode enviar o imóvel de novo com as correções.</p>}
-                      {p.status === 'pendente' && <p className="px-2 text-xs text-muted">Nossa equipe está avaliando. Você será avisado assim que for aprovado.</p>}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
     </Page>
   );
 }

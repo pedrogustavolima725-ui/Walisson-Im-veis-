@@ -284,7 +284,7 @@ propertiesRouter.post('/:id/review', requireRole('corretor', 'admin'), async (re
     const reason = b.reason?.trim();
     if (!reason || reason.length < 5) throw badRequest('Informe o motivo da reprovação.', { reason: 'Explique o motivo (mín. 5 caracteres)' });
     await run("UPDATE properties SET status = 'inativo', review_note = ?, reviewed_at = ?, updated_at = ? WHERE id = ?", reason, t, t, id);
-    await notify(p.owner_id, { type: 'imovel', title: 'Seu imóvel não foi aprovado', body: `${p.title} — ${reason}`, link: '/anunciar' });
+    await notify(p.owner_id, { type: 'imovel', title: 'Seu imóvel não foi aprovado', body: `${p.title} — ${reason}`, link: '/notificacoes' });
     if (lead) await leadActivity(lead.id, req.user!.id, 'sistema', `Imóvel reprovado: ${p.title}. Motivo: ${reason}`);
     await audit(req, 'property.reject', { id, reason });
   }
@@ -359,8 +359,8 @@ propertiesRouter.delete('/:id', requireRole('admin'), async (req, res) => {
   res.json({ ok: true });
 });
 
-/* ---------------- Proprietário: anunciar imóvel ---------------- */
-propertiesRouter.post('/submit', requireAuth, async (req, res) => {
+/* ---------------- Anunciar imóvel: só o administrador cadastra imóveis ---------------- */
+propertiesRouter.post('/submit', requireRole('admin'), async (req, res) => {
   const b = parse(
     propertySchema.pick({ title: true, description: true, purpose: true, type: true, price: true, bedrooms: true, bathrooms: true, parking: true, area: true, address: true, neighborhood: true, city: true, state: true, images: true }),
     req.body,

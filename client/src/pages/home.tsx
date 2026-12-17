@@ -34,7 +34,7 @@ function greeting() {
 }
 
 export function Home() {
-  const { user, isStaff } = useAuth();
+  const { user, isStaff, ready } = useAuth();
   const nav = useNavigate();
   const [q, setQ] = useState('');
   const [type, setType] = useState('');
@@ -53,7 +53,7 @@ export function Home() {
     return () => clearInterval(t);
   }, [featured.data]);
 
-  if (!onboarded && !user) return <Navigate to="/boas-vindas" replace />;
+  if (!onboarded && ready && !user) return <Navigate to="/boas-vindas" replace />;
 
   const search = (e: FormEvent) => {
     e.preventDefault();
@@ -125,7 +125,7 @@ export function Home() {
           <p className="mt-1 max-w-lg text-sm text-muted">Nossa equipe está selecionando as melhores opções. Crie sua conta para receber um aviso assim que os primeiros imóveis forem publicados.</p>
           <div className="mt-5 flex flex-wrap gap-2">
             {!user && <Link to="/cadastro" className="flex h-11 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-ink">Criar conta</Link>}
-            <Link to="/anunciar" className="flex h-11 items-center rounded-full border border-line-strong px-5 text-sm font-semibold">Quero anunciar meu imóvel</Link>
+            {user?.role === 'admin' && <Link to="/crm/imoveis/novo" className="flex h-11 items-center rounded-full border border-line-strong px-5 text-sm font-semibold">Anunciar imóvel</Link>}
           </div>
         </section>
       ) : (
@@ -207,12 +207,21 @@ export function Home() {
           <p className="mt-1 max-w-sm text-sm text-muted">Compare SAC e Price, veja a parcela ideal e a renda necessária em segundos.</p>
           <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-accent">Simular agora <ArrowRight className="size-4 transition group-hover:translate-x-1" /></span>
         </Link>
-        <Link to="/anunciar" className="group relative overflow-hidden rounded-[28px] bg-primary p-6 text-primary-ink">
-          <span className="grid size-11 place-items-center rounded-2xl bg-black/10"><Megaphone className="size-5" /></span>
-          <h3 className="mt-4 text-lg font-semibold">Quer vender ou alugar seu imóvel?</h3>
-          <p className="mt-1 max-w-sm text-sm opacity-75">Cadastre em minutos. Nossa equipe avalia, fotografa e divulga para milhares de interessados.</p>
-          <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold">Anunciar imóvel <ArrowRight className="size-4 transition group-hover:translate-x-1" /></span>
-        </Link>
+        {user?.role === 'admin' ? (
+          <Link to="/crm/imoveis/novo" className="group relative overflow-hidden rounded-[28px] bg-primary p-6 text-primary-ink">
+            <span className="grid size-11 place-items-center rounded-2xl bg-black/10"><Megaphone className="size-5" /></span>
+            <h3 className="mt-4 text-lg font-semibold">Anunciar imóvel</h3>
+            <p className="mt-1 max-w-sm text-sm opacity-75">Cadastre um novo imóvel com fotos e publique na vitrine.</p>
+            <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold">Cadastrar agora <ArrowRight className="size-4 transition group-hover:translate-x-1" /></span>
+          </Link>
+        ) : (
+          <Link to="/corretores" className="group relative overflow-hidden rounded-[28px] bg-primary p-6 text-primary-ink">
+            <span className="grid size-11 place-items-center rounded-2xl bg-black/10"><UsersRound className="size-5" /></span>
+            <h3 className="mt-4 text-lg font-semibold">Fale com um corretor</h3>
+            <p className="mt-1 max-w-sm text-sm opacity-75">Nossa equipe ajuda você a encontrar o imóvel ideal, agendar visitas e fechar negócio.</p>
+            <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold">Ver corretores <ArrowRight className="size-4 transition group-hover:translate-x-1" /></span>
+          </Link>
+        )}
       </section>
 
       <footer className="mt-14 flex flex-col items-center gap-2 border-t border-line pt-8 text-center text-xs text-faint">
