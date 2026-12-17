@@ -6,6 +6,7 @@ import './styles.css';
 import { AuthProvider, CompareProvider, CountsProvider, ThemeProvider, ToastProvider } from './context/app';
 import { AppLayout, CrmLayout, RequireAuth } from './components/layout';
 import { PageLoader } from './components/ui';
+import { Tracking } from './lib/tracking';
 
 // Carregamento sob demanda por página (code splitting)
 function lz<M extends Record<string, unknown>>(loader: () => Promise<M>, name: keyof M) {
@@ -23,6 +24,7 @@ const crmOps = () => import('./pages/crm/operations');
 const crmAdmin = () => import('./pages/crm/admin');
 const messages = () => import('./pages/messages');
 const legal = () => import('./pages/legal');
+const integrations = () => import('./pages/crm/integrations');
 
 const guard = (el: React.ReactNode) => <RequireAuth>{el}</RequireAuth>;
 
@@ -52,6 +54,7 @@ function Root() {
     <>
       {DEMO ? <DemoBar /> : <ScrollRestoration />}
       <Outlet />
+      <Tracking />
     </>
   );
 }
@@ -113,6 +116,7 @@ const router = (DEMO ? createMemoryRouter : createBrowserRouter)([
           { path: 'mensagens/:id', element: lz(messages, 'Messages') },
           { path: 'equipe', element: lz(crmAdmin, 'Team') },
           { path: 'seguranca', element: lz(crmAdmin, 'SecurityCenter') },
+          { path: 'integracoes', element: lz(integrations, 'Integrations') },
           { path: '*', element: <Navigate to="/crm" replace /> },
         ],
       },

@@ -5,6 +5,7 @@ import { config } from '../config.ts';
 import { emailLayout, sendMail } from './mailer.ts';
 import { sendPush } from './push.ts';
 import { scheduleFirstContact } from './followup.ts';
+import { emit, type BusEvent } from './bus.ts';
 
 export async function audit(req: Request | null, action: string, meta: Record<string, unknown> = {}, userId?: number | null) {
   await run(
@@ -98,6 +99,7 @@ export async function upsertLeadForClient(opts: {
     );
     lead = { id: r.id, agent_id: agentId, stage: 'novo' };
     await scheduleFirstContact(r.id);
+    emitLead('lead.created', r.id);
     await leadActivity(lead.id, null, 'sistema', `Lead criado via ${opts.source}`);
     await notify(agentId, { type: 'lead', title: 'Novo lead recebido', body: `${opts.name}${property ? ` — ${property.title}` : ''}`, link: `/crm/leads/${lead.id}` });
   } else if (opts.propertyId) {
@@ -105,4 +107,16 @@ export async function upsertLeadForClient(opts: {
   }
   await leadActivity(lead.id, opts.actorId ?? null, 'sistema', opts.activity);
   return lead;
+}
+
+/** Dispara um evento do negócio com os dados atuais do lead (webhook, automações). Não bloqueia. */
+export function emitLead(event: BusEvent, leadId: number, extra: Record<string, unknown> = {}) {
+  void get<Record<string, unknown>>(
+    `SELECT l.id, l.name, l.email, l.phone, l.source, l.stage, l.temperature, l.interest, l.budget, l.property_id, l.agent_id, l.user_id,
+            p.code AS property_code, p.title AS property_title, a.name AS agent_name
+     FROM leads l LEFT JOIN properties p ON p.id = l.property_id LEFT JOIN users a ON a.id = l.agent_id WHERE l.id = ?`,
+    leadId,
+  )
+    .then((lead) => { if (lead) emit(event, { lead_id: leadId, lead, ...extra }); })
+    .catch((e) => console.error(`[evento ${event}]`, (e as Error).message));
 }

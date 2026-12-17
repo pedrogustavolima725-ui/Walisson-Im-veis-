@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell, Building2, CalendarDays, ClipboardList, FileSignature, GitCompareArrows, Heart, Home, LayoutDashboard, LogOut, Menu,
-  MessageCircle, Moon, Search, ShieldCheck, Sun, User, Users, UsersRound, X, Calculator, Megaphone, BellRing, ArrowLeftRight, AlarmClock, Send, MessageSquareText,
+  MessageCircle, Moon, Search, ShieldCheck, Sun, User, Users, UsersRound, X, Calculator, Megaphone, BellRing, ArrowLeftRight, AlarmClock, Send, MessageSquareText, Plug,
 } from 'lucide-react';
 import { useAuth, useCompare, useCounts, useTheme, type Role } from '../context/app';
 import { Avatar, cx, PageLoader } from './ui';
@@ -225,6 +225,7 @@ export function CrmLayout() {
     { to: '/crm/clientes', label: 'Clientes', icon: UsersRound },
     { to: '/crm/mensagens', label: 'Mensagens', icon: MessageCircle, badge: unreadMessages },
     { to: '/crm/equipe', label: 'Equipe', icon: ClipboardList, roles: ['admin'] },
+    { to: '/crm/integracoes', label: 'Integrações', icon: Plug, roles: ['admin'] },
     { to: '/crm/seguranca', label: 'Segurança', icon: ShieldCheck, roles: ['admin'] },
   ];
   const bottom: NavItem[] = [

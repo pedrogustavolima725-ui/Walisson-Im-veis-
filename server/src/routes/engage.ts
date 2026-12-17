@@ -7,6 +7,8 @@ import { audit, leadActivity, notify } from '../lib/events.ts';
 import { badRequest, forbidden, idParam, notFound, parse, zReqStr, zStr } from '../lib/http.ts';
 import { emailLayout, mailEnabled, sendMail } from '../lib/mailer.ts';
 import { sendPush } from '../lib/push.ts';
+import { brPhoneDigits } from '../lib/integrations.ts';
+import { sendWhatsAppText, whatsappReady } from '../lib/whatsapp.ts';
 
 /** Follow-ups (próximo contato com cada lead) e disparos de mensagens em massa. */
 export const engageRouter = Router();
@@ -300,7 +302,7 @@ engageRouter.get('/templates', async (req, res) => {
      WHERE t.owner_id = ? OR t.shared = 1 ORDER BY t.shared DESC, t.title COLLATE NOCASE LIMIT 300`,
     u.id,
   );
-  res.json({ items, email_enabled: mailEnabled() });
+  res.json({ items, email_enabled: mailEnabled(), whatsapp_api: await whatsappReady() });
 });
 
 const templateSchema = z.object({ title: zReqStr(60, 'Dê um nome ao modelo'), body: zReqStr(1500, 'Escreva a mensagem'), shared: z.boolean().optional() });
@@ -337,7 +339,7 @@ engageRouter.post('/leads/:id/message', async (req, res) => {
   const u = req.user!;
   const lead = await loadLead(idParam(req.params.id), u);
   const b = parse(z.object({
-    channel: z.enum(['whatsapp', 'app', 'email']),
+    channel: z.enum(['whatsapp', 'whatsapp_api', 'app', 'email']),
     text: zReqStr(2000, 'Escreva a mensagem'),
     subject: zStr(100).optional(),
   }), req.body);
@@ -358,6 +360,15 @@ engageRouter.post('/leads/:id/message', async (req, res) => {
   if (b.channel === 'whatsapp') {
     // O envio acontece no WhatsApp do corretor; aqui só registramos no histórico
     await leadActivity(lead.id, u.id, 'whatsapp', `Mensagem enviada pelo WhatsApp: "${b.text.slice(0, 300)}"`);
+    return res.status(201).json({ ok: true, followupDone: await afterContact() });
+  }
+  if (b.channel === 'whatsapp_api') {
+    // Envio automático pela API oficial do WhatsApp Business (Integrações)
+    const digits = brPhoneDigits(lead.phone);
+    if (digits.length < 10) throw badRequest('Este lead não tem celular válido.');
+    const r = await sendWhatsAppText(digits, b.text);
+    if (!r.ok) throw badRequest(r.error);
+    await leadActivity(lead.id, u.id, 'whatsapp', `Mensagem enviada pelo WhatsApp (automático): "${b.text.slice(0, 300)}"`);
     return res.status(201).json({ ok: true, followupDone: await afterContact() });
   }
   if (b.channel === 'app') {

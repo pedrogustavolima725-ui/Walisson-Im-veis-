@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlarmClock, Bell, Megaphone, Pencil, CheckCircle2, ChevronRight, Clock, Mail, MessageCircle, Phone, Plus, Send, SkipForward, Smartphone, Snowflake, Trash2, Undo2 } from 'lucide-react';
+import { AlarmClock, Bell, Megaphone, Zap, Pencil, CheckCircle2, ChevronRight, Clock, Mail, MessageCircle, Phone, Plus, Send, SkipForward, Smartphone, Snowflake, Trash2, Undo2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useApi, useDebounced } from '../../lib/hooks';
 import { dateTime, relative, SOURCE_LABEL, STAGE_LABEL, STAGES, whatsappLink } from '../../lib/format';
@@ -287,8 +287,8 @@ export function renderMessage(tpl: string, v: { name: string; agent: string; pro
     .replace(/[ \t]{2,}/g, ' ');
 }
 export function useTemplates() {
-  const r = useApi<{ items: Template[]; email_enabled: boolean }>('/crm/templates');
-  return { ...r, all: [...(r.data?.items ?? []), ...BUILTIN_TEMPLATES], emailEnabled: !!r.data?.email_enabled };
+  const r = useApi<{ items: Template[]; email_enabled: boolean; whatsapp_api?: boolean }>('/crm/templates');
+  return { ...r, all: [...(r.data?.items ?? []), ...BUILTIN_TEMPLATES], emailEnabled: !!r.data?.email_enabled, whatsappApi: !!r.data?.whatsapp_api };
 }
 function TemplateChips({ items, onPick }: { items: Template[]; onPick: (t: Template) => void }) {
   return (
@@ -329,7 +329,7 @@ function SaveTemplateModal({ open, body, onClose, onSaved }: { open: boolean; bo
 /* ============================ Mensagem personalizada para um lead ============================ */
 export function MessageComposer({ open, onClose, lead, onSent }: {
   open: boolean; onClose: () => void; onSent: () => void;
-  lead: { id: number; name: string; phone: string | null; email: string | null; user_id: number | null; property: { id: number; title: string } | null };
+  lead: { id: number; name: string; phone: string | null; email: string | null; user_id: number | null; property: { id: number; title: string } | null; wa_last_inbound_at?: number | null };
 }) {
   const { user } = useAuth();
   const toast = useToast();
@@ -344,11 +344,11 @@ export function MessageComposer({ open, onClose, lead, onSent }: {
   const final = renderMessage(text, vars).trim();
   const usesProperty = /\{imovel\}|\{link\}/.test(text) && !lead.property;
 
-  const send = async (channel: 'whatsapp' | 'app' | 'email') => {
+  const send = async (channel: 'whatsapp' | 'whatsapp_api' | 'app' | 'email') => {
     setBusy(channel);
     try {
       const r = await api<{ followupDone?: boolean }>(`/crm/leads/${lead.id}/message`, { body: { channel, text: final, ...(channel === 'email' && subject.trim() ? { subject: subject.trim() } : {}) } });
-      toast(channel === 'whatsapp' ? 'Registrado no histórico.' : channel === 'app' ? 'Mensagem enviada no chat do app.' : 'E-mail enviado.');
+      toast(channel === 'whatsapp' ? 'Registrado no histórico.' : channel === 'whatsapp_api' ? `Enviado no WhatsApp de ${firstName(lead.name)}.` : channel === 'app' ? 'Mensagem enviada no chat do app.' : 'E-mail enviado.');
       if (r.followupDone) toast('Follow-up concluído. Marque o próximo contato.', 'info');
       onSent();
     } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(null); }
@@ -368,6 +368,18 @@ export function MessageComposer({ open, onClose, lead, onSent }: {
         <div className="mt-4">
           <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-faint">Como {firstName(lead.name)} vai ver</p>
           <Bubble>{final}</Bubble>
+        </div>
+      )}
+      {tpl.whatsappApi && lead.phone && (
+        <div className="mt-5 rounded-2xl border border-success/30 bg-success-soft/40 p-3">
+          <Button className="w-full !bg-success !text-white" loading={busy === 'whatsapp_api'} disabled={!final} onClick={() => send('whatsapp_api')} icon={<Zap className="size-4" />}>
+            Enviar agora pelo WhatsApp automático
+          </Button>
+          <p className="mt-2 text-[11px] text-muted">
+            {lead.wa_last_inbound_at && Date.now() - lead.wa_last_inbound_at < 24 * 3_600_000
+              ? `Sai direto do número da imobiliária. ${firstName(lead.name)} falou com vocês nas últimas 24h, então a mensagem é gratuita.`
+              : 'Sai direto do número da imobiliária. A Meta só entrega mensagem livre até 24h depois da última mensagem do cliente; fora disso, use o botão WhatsApp abaixo.'}
+          </p>
         </div>
       )}
       <div className="mt-5 grid gap-2 sm:grid-cols-3">

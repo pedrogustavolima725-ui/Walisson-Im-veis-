@@ -13,6 +13,7 @@ import { COMPANY } from '../lib/company';
 import { Avatar, BackButton, Badge, Button, Card, cx, ErrorBox, Field, IconButton, Img, Input, Modal, PageLoader, Select, SectionTitle, statusTone, Textarea } from '../components/ui';
 import { Page } from '../components/layout';
 import { FavButton, MapView, PropertyCard, simulate, type PropertySummary } from '../components/property';
+import { trackLead } from '../lib/tracking';
 
 interface Detail extends PropertySummary {
   description: string;
@@ -335,6 +336,7 @@ function ScheduleVisit({ open, onClose, property }: { open: boolean; onClose: ()
     setLoading(true);
     try {
       await api('/me/visits', { body: { propertyId: property.id, scheduledAt: slot(hour), notes: notes || undefined } });
+      trackLead('visita', { content_ids: [property.code] });
       toast('Visita solicitada! O corretor vai confirmar em breve.');
       onClose();
       nav('/visitas');
@@ -387,6 +389,7 @@ function InterestForm({ open, onClose, property }: { open: boolean; onClose: () 
     setLoading(true); setFields({});
     try {
       await api(`/properties/${property.id}/interest`, { body: user ? { message: f.message } : f });
+      trackLead('contato', { content_ids: [property.code] });
       toast('Recebemos seu contato! Um corretor falará com você em breve.');
       onClose();
     } catch (e: any) { setFields(e.fields ?? {}); toast(e.message, 'error'); } finally { setLoading(false); }
@@ -427,6 +430,7 @@ function ProposalForm({ open, onClose, property }: { open: boolean; onClose: () 
     setLoading(true);
     try {
       await api('/me/my-proposals', { body: { propertyId: property.id, value: v, payment, notes: notes || undefined } });
+      trackLead('proposta', { content_ids: [property.code], value: v, currency: 'BRL' });
       toast('Proposta enviada! Acompanhe a resposta em "Propostas".');
       onClose();
       nav('/propostas');

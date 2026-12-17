@@ -44,7 +44,7 @@ export const STAGE_LABEL: Record<string, string> = {
 export const STAGES = ['novo', 'contato', 'visita', 'proposta', 'negociacao', 'ganho', 'perdido'] as const;
 export const SOURCE_LABEL: Record<string, string> = {
   site: 'Site', app: 'App', chat: 'Chat', whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', indicacao: 'Indicação',
-  portal: 'Portal', captacao: 'Captação', telefone: 'Telefone', placa: 'Placa',
+  portal: 'Portal', captacao: 'Captação', telefone: 'Telefone', placa: 'Placa', integracao: 'Integração',
 };
 export const PAYMENT_LABEL: Record<string, string> = { a_vista: 'À vista', financiamento: 'Financiamento', permuta: 'Permuta', consorcio: 'Consórcio' };
 export const PROPOSAL_LABEL: Record<string, string> = { rascunho: 'Rascunho', enviada: 'Enviada', contraproposta: 'Contraproposta', aceita: 'Aceita', recusada: 'Recusada' };

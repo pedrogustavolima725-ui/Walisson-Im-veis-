@@ -4,7 +4,7 @@ import { config } from '../config.ts';
 import { all, get, run, now, tx } from '../db.ts';
 import { requireRole, type SessionUser } from '../lib/auth.ts';
 import { hashPassword, passwordProblems } from '../lib/crypto.ts';
-import { audit, leadActivity, notify } from '../lib/events.ts';
+import { audit, emitLead, leadActivity, notify } from '../lib/events.ts';
 import { scheduleFirstContact } from '../lib/followup.ts';
 import { badRequest, forbidden, idParam, notFound, parse, zDocument, zBool, zEmail, zPhone, zReqStr, zStr } from '../lib/http.ts';
 
@@ -12,7 +12,7 @@ export const crmRouter = Router();
 crmRouter.use(requireRole('corretor', 'admin'));
 
 export const STAGES = ['novo', 'contato', 'visita', 'proposta', 'negociacao', 'ganho', 'perdido'] as const;
-const SOURCES = ['site', 'app', 'chat', 'whatsapp', 'instagram', 'facebook', 'indicacao', 'portal', 'captacao', 'telefone', 'placa'] as const;
+const SOURCES = ['site', 'app', 'chat', 'whatsapp', 'instagram', 'facebook', 'indicacao', 'portal', 'captacao', 'telefone', 'placa', 'integracao'] as const;
 const STAGE_LABEL: Record<string, string> = { novo: 'Novo', contato: 'Em contato', visita: 'Visita', proposta: 'Proposta', negociacao: 'Negociação', ganho: 'Ganho', perdido: 'Perdido' };
 
 /** Corretor enxerga apenas os próprios leads; admin enxerga todos. */
@@ -181,6 +181,7 @@ crmRouter.post('/leads', async (req, res) => {
   );
   await leadActivity(id, req.user!.id, 'sistema', `Lead cadastrado manualmente por ${req.user!.name}`);
   await scheduleFirstContact(id);
+  emitLead('lead.created', id);
   if (agentId !== req.user!.id) await notify(agentId, { type: 'lead', title: 'Lead atribuído a você', body: b.name, link: `/crm/leads/${id}` });
   await audit(req, 'lead.create', { id });
   res.status(201).json({ id });
@@ -201,6 +202,7 @@ crmRouter.patch('/leads/:id', async (req, res) => {
   if (!fields.length) return res.json({ ok: true });
   await run(`UPDATE leads SET ${fields.join(', ')}, updated_at = ? WHERE id = ?`, ...params, now(), lead.id);
   if (b.stage && b.stage !== lead.stage) {
+    emitLead('lead.stage_changed', lead.id, { from: lead.stage, to: b.stage });
     await leadActivity(lead.id, req.user!.id, 'etapa', `Etapa alterada: ${STAGE_LABEL[lead.stage]} → ${STAGE_LABEL[b.stage]}${b.stage === 'perdido' && b.lost_reason ? ` (motivo: ${b.lost_reason})` : ''}`);
   }
   if (b.temperature && b.temperature !== lead.temperature) await leadActivity(lead.id, req.user!.id, 'sistema', `Temperatura: ${lead.temperature} → ${b.temperature}`);
@@ -292,6 +294,7 @@ crmRouter.post('/visits', async (req, res) => {
   );
   await leadActivity(lead.id, req.user!.id, 'visita', `Visita agendada para ${new Date(b.scheduled_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} — ${p.title}`);
   if (['novo', 'contato'].includes(lead.stage)) await run("UPDATE leads SET stage = 'visita' WHERE id = ?", lead.id);
+  emitLead('visit.scheduled', lead.id, { visit_id: id, property_id: b.property_id, scheduled_at: b.scheduled_at });
   await notify(lead.user_id, { type: 'visita', title: 'Visita agendada pelo corretor', body: p.title, link: '/visitas' });
   res.status(201).json({ id });
 });
@@ -320,6 +323,7 @@ crmRouter.post('/proposals', async (req, res) => {
   );
   await leadActivity(lead.id, req.user!.id, 'proposta', `Proposta registrada: ${b.value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} (${b.payment.replace('_', ' ')})`);
   if (['novo', 'contato', 'visita'].includes(lead.stage)) await run("UPDATE leads SET stage = 'proposta' WHERE id = ?", lead.id);
+  emitLead('proposal.created', lead.id, { proposal_id: id, property_id: b.property_id, value: b.value, payment: b.payment });
   if (b.status === 'enviada') await notify(lead.user_id, { type: 'proposta', title: 'Você recebeu uma proposta', link: '/propostas' });
   res.status(201).json({ id });
 });
@@ -337,6 +341,7 @@ crmRouter.patch('/proposals/:id', async (req, res) => {
     if (b.status === 'aceita') {
       await run('UPDATE properties SET status = ?, updated_at = ? WHERE id = ?', prop.purpose === 'venda' ? 'vendido' : 'alugado', now(), pr.property_id);
       if (pr.lead_id) await run("UPDATE leads SET stage = 'ganho', updated_at = ? WHERE id = ?", now(), pr.lead_id);
+      if (pr.lead_id) emitLead('proposal.accepted', pr.lead_id, { proposal_id: id, property_id: pr.property_id, value: b.value ?? pr.value });
       await run("UPDATE proposals SET status = 'recusada', updated_at = ? WHERE property_id = ? AND id != ? AND status IN ('enviada','contraproposta','rascunho')", now(), pr.property_id, id);
     }
     if (b.status === 'contraproposta' && pr.lead_id) await run("UPDATE leads SET stage = 'negociacao' WHERE id = ?", pr.lead_id);

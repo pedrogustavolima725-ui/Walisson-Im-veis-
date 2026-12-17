@@ -12,6 +12,7 @@ import { propertiesRouter } from './routes/properties.ts';
 import { agentsRouter, clientRouter } from './routes/client.ts';
 import { crmRouter } from './routes/crm.ts';
 import { engageRouter } from './routes/engage.ts';
+import { hooksRouter, integrationsRouter, publicTracking } from './routes/integrations.ts';
 import { get, run, now } from './db.ts';
 
 export function createApp() {
@@ -26,11 +27,12 @@ export function createApp() {
         useDefaults: true,
         directives: {
           'default-src': ["'self'"],
-          'script-src': ["'self'"],
+          // Pixel da Meta e Google Analytics (só carregam se ativados em Integrações)
+          'script-src': ["'self'", 'https://connect.facebook.net', 'https://www.googletagmanager.com'],
           'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
           'font-src': ["'self'", 'https://fonts.gstatic.com'],
-          'img-src': ["'self'", 'data:', 'blob:', 'https://images.unsplash.com', 'https://*.tile.openstreetmap.org', 'https://tile.openstreetmap.org', 'https://*.basemaps.cartocdn.com'],
-          'connect-src': ["'self'"],
+          'img-src': ["'self'", 'data:', 'blob:', 'https://images.unsplash.com', 'https://*.tile.openstreetmap.org', 'https://tile.openstreetmap.org', 'https://*.basemaps.cartocdn.com', 'https://www.facebook.com', 'https://www.google-analytics.com', 'https://*.google-analytics.com', 'https://www.googletagmanager.com'],
+          'connect-src': ["'self'", 'https://www.facebook.com', 'https://connect.facebook.net', 'https://*.google-analytics.com', 'https://*.analytics.google.com', 'https://www.googletagmanager.com'],
           'frame-ancestors': ["'none'"],
           'form-action': ["'self'"],
           'object-src': ["'none'"],
@@ -47,8 +49,13 @@ export function createApp() {
     next();
   });
 
-  app.use(express.json({ limit: '200kb' }));
+  // rawBody: necessário para conferir a assinatura dos webhooks da Meta
+  app.use(express.json({ limit: '200kb', verify: (req, _res, buf) => { (req as unknown as { rawBody: Buffer }).rawBody = Buffer.from(buf); } }));
   app.use(cookieParser());
+
+  // Webhooks chamados por outros serviços (WhatsApp, Meta, portais, Zapier...): sem sessão/CSRF
+  hooksRouter.use(errorHandler);
+  app.use('/api/hooks', hooksRouter);
 
   const api = express.Router();
   api.use(rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: 'Muitas requisições. Aguarde um instante.' } }));
@@ -56,12 +63,14 @@ export function createApp() {
   api.use(loadSession);
   api.use(csrfProtection);
   api.get('/health', (_req, res) => res.json({ ok: true }));
+  api.get('/public-config', async (_req, res) => res.json({ tracking: await publicTracking() }));
   api.use('/auth', authRouter);
   api.use('/properties', propertiesRouter);
   api.use('/agents', agentsRouter);
   api.use('/me', clientRouter);
   api.use('/crm', crmRouter);
   api.use('/crm', engageRouter);
+  api.use('/crm/integrations', integrationsRouter);
   api.use((_req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));
   api.use(errorHandler);
   app.use('/api', api);

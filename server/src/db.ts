@@ -141,6 +141,21 @@ CREATE TABLE IF NOT EXISTS leads (
 );
 CREATE INDEX IF NOT EXISTS idx_leads_agent ON leads(agent_id, stage);
 
+CREATE TABLE IF NOT EXISTS integrations (
+  key TEXT PRIMARY KEY,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  config TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS integration_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  key TEXT NOT NULL,
+  direction TEXT NOT NULL,
+  ok INTEGER NOT NULL DEFAULT 1,
+  summary TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_integration_logs ON integration_logs(key, id);
 CREATE TABLE IF NOT EXISTS message_templates (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   title TEXT NOT NULL,
@@ -313,6 +328,7 @@ export const ready = (async () => {
     'ALTER TABLE leads ADD COLUMN followup_note TEXT',
     'ALTER TABLE leads ADD COLUMN followup_notified_at INTEGER',
     'ALTER TABLE leads ADD COLUMN opt_out INTEGER NOT NULL DEFAULT 0', // não quer receber disparos
+    'ALTER TABLE leads ADD COLUMN wa_last_inbound_at INTEGER', // última mensagem recebida pela API do WhatsApp (janela de 24h)
   ]) {
     try { await client.execute(sql); } catch (e) { if (!/duplicate column/i.test(String((e as Error).message))) throw e; }
   }

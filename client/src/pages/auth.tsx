@@ -6,6 +6,7 @@ import { maskPhone, passwordStrength } from '../lib/format';
 import { useAuth, useToast } from '../context/app';
 import { Button, cx, Field, Img, Input, PasswordInput } from '../components/ui';
 import { Logo, ThemeToggle } from '../components/layout';
+import { trackLead } from '../lib/tracking';
 
 const HERO = 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1400&q=80';
 const HERO_2 = 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1400&q=80';
@@ -263,6 +264,7 @@ export function Register() {
       const name = `${f.firstName.trim()} ${f.lastName.trim()}`;
       const r = await api('/auth/register', { body: { name, email: f.email, phone: f.phone, password: f.password, acceptTerms: f.acceptTerms, marketing: f.marketing } });
       setSession(r.user, r.csrfToken);
+      trackLead('cadastro');
       toast('Conta criada com sucesso!');
       nav((loc.state as any)?.from ?? '/', { replace: true });
     } catch (e) {

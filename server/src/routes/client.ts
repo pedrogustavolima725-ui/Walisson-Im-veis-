@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { all, get, run, now, tx } from '../db.ts';
 import { isStaff, requireAuth, USER_PUBLIC_COLS } from '../lib/auth.ts';
 import { verifyPassword } from '../lib/crypto.ts';
-import { audit, leadActivity, notify, upsertLeadForClient } from '../lib/events.ts';
+import { audit, emitLead, leadActivity, notify, upsertLeadForClient } from '../lib/events.ts';
 import { badRequest, forbidden, idParam, notFound, parse, zDocument, zFullName, zMobile, zPhone, zReqStr, zStr } from '../lib/http.ts';
 import { withExtras } from './properties.ts';
 import { mailEnabled } from '../lib/mailer.ts';
@@ -85,6 +85,7 @@ clientRouter.post('/visits', async (req, res) => {
     p.id, req.user!.id, agentId, lead.id, b.scheduledAt, 'agendada', b.notes ?? null, now(),
   );
   if (['novo', 'contato'].includes(lead.stage)) await run("UPDATE leads SET stage = 'visita', temperature = 'quente' WHERE id = ?", lead.id);
+  emitLead('visit.scheduled', lead.id, { visit_id: id, property_id: p.id, scheduled_at: b.scheduledAt });
   await notify(agentId, { type: 'visita', title: 'Nova visita agendada', body: `${req.user!.name} — ${p.title}`, link: '/crm/agenda' });
   await notify(req.user!.id, { type: 'visita', title: 'Visita solicitada!', body: `${p.title}. O corretor confirmará em breve.`, link: '/visitas' });
   res.status(201).json({ id });
@@ -305,6 +306,7 @@ clientRouter.post('/my-proposals', async (req, res) => {
     lead.id, p.id, agentId, req.user!.id, b.value, b.payment, b.notes ?? null, t + 7 * 86400_000, t, t,
   );
   await run("UPDATE leads SET stage = 'proposta', temperature = 'quente' WHERE id = ? AND stage IN ('novo','contato','visita')", lead.id);
+  emitLead('proposal.created', lead.id, { proposal_id: id, property_id: p.id, value: b.value, payment: b.payment });
   await notify(agentId, { type: 'proposta', title: 'Nova proposta recebida', body: `${req.user!.name} — ${p.title}`, link: '/crm/propostas' });
   res.status(201).json({ id });
 });

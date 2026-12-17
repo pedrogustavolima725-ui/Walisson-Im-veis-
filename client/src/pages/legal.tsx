@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, ShieldCheck } from 'lucide-react';
 import { COMPANY } from '../lib/company';
+import { resetCookieConsent } from '../lib/tracking';
 import { Card, PageHeader } from '../components/ui';
 import { Page } from '../components/layout';
 
@@ -161,8 +162,11 @@ export function PrivacyPolicy() {
                 <>Google Firebase Cloud Messaging (envio de notificações push no Android) — Estados Unidos;</>,
                 <>Brevo (envio de e-mails transacionais) — União Europeia;</>,
                 <>Google Fonts (tipografia) e CARTO/OpenStreetMap (mapas) — recebem o endereço IP do aparelho ao carregar fontes e mapas.</>,
+                <>Meta (WhatsApp Business, Facebook e Instagram) — quando você fala conosco pelo WhatsApp ou preenche um formulário de anúncio, a conversa e os dados do formulário passam pela Meta e chegam ao nosso CRM;</>,
+                <>Ferramentas de automação que a imobiliária conectar (por exemplo, Zapier ou Make) — recebem apenas os dados do atendimento necessários para a tarefa configurada.</>,
               ]} />
             </>,
+            <><B>Portais imobiliários</B> (ZAP Imóveis, VivaReal, OLX): recebem só os dados dos imóveis anunciados — nunca os seus dados pessoais.</>,
             <><B>Autoridades públicas</B>, quando exigido por lei ou ordem judicial.</>,
           ]} />
           <p>Ao tocar em links de WhatsApp, telefone ou e-mail, você sai do nosso app e passa a usar o serviço escolhido, sujeito à política de privacidade dele.</p>
@@ -178,9 +182,10 @@ export function PrivacyPolicy() {
         <Sec id="cookies" n={6} title="Cookies e armazenamento local">
           <List items={[
             <><B>Cookie de sessão</B> (necessário): mantém você conectado com segurança. É protegido contra acesso por scripts e expira em até 12 horas, ou 30 dias se você marcar “Manter conectado”.</>,
-            <><B>Armazenamento local do navegador</B>: guarda apenas preferências do aparelho — tema claro/escuro, se você já viu a apresentação inicial e a lista de imóveis para comparar.</>,
+            <><B>Armazenamento local do navegador</B>: guarda apenas preferências do aparelho — tema claro/escuro, se você já viu a apresentação inicial, a lista de imóveis para comparar e sua escolha sobre cookies.</>,
+            <><B>Cookies de estatística</B> (opcionais): só com o seu “Aceitar” no aviso de cookies, podemos usar o Pixel da Meta e o Google Analytics para contar visitas e medir o resultado dos nossos anúncios. Eles não recebem seu nome, e-mail, telefone nem documentos. Se você recusar, nada é carregado.</>,
           ]} />
-          <p><B>Não usamos</B> cookies de publicidade, de redes sociais nem ferramentas de análise de terceiros.</p>
+          <p>Para mudar sua escolha a qualquer momento, <button type="button" onClick={resetCookieConsent} className="font-semibold text-accent underline">clique aqui</button>.</p>
         </Sec>
 
         <Sec id="notificacoes" n={7} title="Notificações e comunicações">
